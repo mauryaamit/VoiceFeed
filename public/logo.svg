@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 36" fill="none" role="img" aria-label="VoiceFeed logo">
+  <rect x="0" y="2" width="32" height="32" rx="7" fill="#142235" />
+  <rect x="6" y="14" width="3" height="8" rx="1.5" fill="#82CDB5" />
+  <rect x="11" y="9" width="3" height="18" rx="1.5" fill="#287A62" />
+  <rect x="16" y="7" width="3" height="22" rx="1.5" fill="#82CDB5" />
+  <rect x="21" y="11" width="3" height="14" rx="1.5" fill="#287A62" />
+  <rect x="26" y="15" width="3" height="6" rx="1.5" fill="#82CDB5" />
+  <text x="42" y="24" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="19" font-weight="600" letter-spacing="-0.02em" fill="#142235">VoiceFeed</text>
+</svg>
