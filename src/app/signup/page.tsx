@@ -6,6 +6,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { getSupabaseConfig } from "@/lib/supabase/env";
+import { getClientOrigin } from "@/lib/supabase/redirect";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -14,6 +15,7 @@ export default function SignupPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
 
   const { isConfigured } = getSupabaseConfig();
 
@@ -24,11 +26,12 @@ export default function SignupPage() {
     setLoading(true);
     try {
       const supabase = createClient();
+      const emailRedirectTo = `${getClientOrigin()}/auth/callback?next=/onboarding`;
       const { data, error: signUpError } = await supabase.auth.signUp({
         email: email.trim(),
         password,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback?next=/onboarding`,
+          emailRedirectTo,
         },
       });
       if (signUpError) {
@@ -47,6 +50,30 @@ export default function SignupPage() {
       setError(err instanceof Error ? err.message : "Failed to sign up.");
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleResend() {
+    if (!email.trim()) return;
+    setError(null);
+    setResending(true);
+    try {
+      const supabase = createClient();
+      const emailRedirectTo = `${getClientOrigin()}/auth/callback?next=/onboarding`;
+      const { error: resendError } = await supabase.auth.resend({
+        type: "signup",
+        email: email.trim(),
+        options: { emailRedirectTo },
+      });
+      if (resendError) {
+        setError(resendError.message);
+        return;
+      }
+      setNotice("A fresh confirmation link has been sent to your email.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to resend email.");
+    } finally {
+      setResending(false);
     }
   }
 
@@ -80,8 +107,16 @@ export default function SignupPage() {
         )}
 
         {notice && (
-          <div className="mb-4 p-3 rounded-md border border-[#82CDB5] bg-[#EEF3F0] text-xs text-[#287A62]">
-            {notice}
+          <div className="mb-4 p-3 rounded-md border border-[#82CDB5] bg-[#EEF3F0] text-xs text-[#287A62] space-y-2">
+            <p>{notice}</p>
+            <button
+              type="button"
+              onClick={handleResend}
+              disabled={resending}
+              className="font-semibold underline hover:text-[#142235] disabled:opacity-50"
+            >
+              {resending ? "Resending..." : "Resend confirmation email"}
+            </button>
           </div>
         )}
 

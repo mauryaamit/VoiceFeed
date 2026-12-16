@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { createClient } from "@/lib/supabase/client";
 import { getSupabaseConfig } from "@/lib/supabase/env";
+import { getClientOrigin } from "@/lib/supabase/redirect";
 
 export default function ResetPasswordPage() {
   const [email, setEmail] = useState("");
@@ -23,7 +24,7 @@ export default function ResetPasswordPage() {
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(
         email.trim(),
         {
-          redirectTo: `${window.location.origin}/auth/callback?next=/settings`,
+          redirectTo: `${getClientOrigin()}/auth/callback?next=/settings`,
         }
       );
       if (resetError) {
