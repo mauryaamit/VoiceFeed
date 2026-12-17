@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -16,8 +16,15 @@ export default function SignupPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
 
   const { isConfigured } = getSupabaseConfig();
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -41,11 +48,26 @@ export default function SignupPage() {
       if (data.session) {
         router.push("/onboarding");
         router.refresh();
-      } else {
-        setNotice(
-          "Check your email for a confirmation link to complete signup."
-        );
+        return;
       }
+
+      // Supabase returns an empty identities array when the email is already registered
+      // and suppresses sending a new confirmation email.
+      if (
+        data.user &&
+        Array.isArray(data.user.identities) &&
+        data.user.identities.length === 0
+      ) {
+        setNotice(
+          "An account with this email already exists. Sign in if you already confirmed, or resend the confirmation email below."
+        );
+        return;
+      }
+
+      setCooldown(60);
+      setNotice(
+        "Check your email (and spam folder) for a confirmation link to complete signup."
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to sign up.");
     } finally {
@@ -54,7 +76,7 @@ export default function SignupPage() {
   }
 
   async function handleResend() {
-    if (!email.trim()) return;
+    if (!email.trim() || cooldown > 0) return;
     setError(null);
     setResending(true);
     try {
@@ -69,6 +91,7 @@ export default function SignupPage() {
         setError(resendError.message);
         return;
       }
+      setCooldown(60);
       setNotice("A fresh confirmation link has been sent to your email.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to resend email.");
@@ -112,10 +135,14 @@ export default function SignupPage() {
             <button
               type="button"
               onClick={handleResend}
-              disabled={resending}
+              disabled={resending || cooldown > 0}
               className="font-semibold underline hover:text-[#142235] disabled:opacity-50"
             >
-              {resending ? "Resending..." : "Resend confirmation email"}
+              {resending
+                ? "Resending..."
+                : cooldown > 0
+                ? `Resend confirmation email (${cooldown}s)`
+                : "Resend confirmation email"}
             </button>
           </div>
         )}

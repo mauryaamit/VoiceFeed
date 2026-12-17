@@ -6,7 +6,7 @@ import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { getSupabaseConfig } from "@/lib/supabase/env";
-import { sanitizeNextPath } from "@/lib/supabase/redirect";
+import { getClientOrigin, sanitizeNextPath } from "@/lib/supabase/redirect";
 
 function LoginForm() {
   const router = useRouter();
@@ -18,7 +18,9 @@ function LoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
 
   const { isConfigured } = getSupabaseConfig();
 
@@ -29,9 +31,13 @@ function LoginForm() {
         "Email verification link is invalid or has expired. Please sign in or create a new account."
       : null);
 
+  const isUnconfirmedError =
+    displayedError?.toLowerCase().includes("not confirmed") ?? false;
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setNotice(null);
     setLoading(true);
     try {
       const supabase = createClient();
@@ -49,6 +55,31 @@ function LoginForm() {
       setError(err instanceof Error ? err.message : "Failed to sign in.");
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleResendConfirmation() {
+    if (!email.trim()) return;
+    setResending(true);
+    setNotice(null);
+    try {
+      const supabase = createClient();
+      const emailRedirectTo = `${getClientOrigin()}/auth/callback?next=/onboarding`;
+      const { error: resendError } = await supabase.auth.resend({
+        type: "signup",
+        email: email.trim(),
+        options: { emailRedirectTo },
+      });
+      if (resendError) {
+        setError(resendError.message);
+        return;
+      }
+      setError(null);
+      setNotice("A fresh confirmation link has been sent to your email.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to resend email.");
+    } finally {
+      setResending(false);
     }
   }
 
@@ -74,9 +105,25 @@ function LoginForm() {
       {displayedError && (
         <div
           role="alert"
-          className="mb-4 p-3 rounded-md border border-[#B91C1C]/30 bg-red-50 text-xs text-[#B91C1C]"
+          className="mb-4 p-3 rounded-md border border-[#B91C1C]/30 bg-red-50 text-xs text-[#B91C1C] space-y-2"
         >
-          {displayedError}
+          <p>{displayedError}</p>
+          {isUnconfirmedError && email.trim() && (
+            <button
+              type="button"
+              onClick={handleResendConfirmation}
+              disabled={resending}
+              className="font-semibold underline hover:text-[#142235] disabled:opacity-50"
+            >
+              {resending ? "Resending..." : "Resend confirmation email"}
+            </button>
+          )}
+        </div>
+      )}
+
+      {notice && (
+        <div className="mb-4 p-3 rounded-md border border-[#82CDB5] bg-[#EEF3F0] text-xs text-[#287A62]">
+          {notice}
         </div>
       )}
 
